@@ -136,6 +136,14 @@ model Application {
   candidate            Candidate      @relation(fields: [candidateId], references: [id])
   interviewStep        InterviewStep  @relation(fields: [currentInterviewStep], references: [id])
   interviews           Interview[]
+
+  // Indexes: Postgres does NOT auto-create indexes on FK columns (unlike MySQL).
+  // positionId: drives GET /positions/:id/candidates (main read path of the Kanban).
+  // candidateId: drives application lookup in PUT /candidates/:id/stage.
+  // Composite (positionId, currentInterviewStep): supports Kanban column filtering.
+  @@index([positionId])
+  @@index([candidateId])
+  @@index([positionId, currentInterviewStep])
 }
 
 model Interview {
@@ -150,4 +158,7 @@ model Interview {
   application      Application    @relation(fields: [applicationId], references: [id])
   interviewStep    InterviewStep  @relation(fields: [interviewStepId], references: [id])
   employee         Employee       @relation(fields: [employeeId], references: [id])
+
+  // applicationId: drives score aggregation per application in both endpoints.
+  @@index([applicationId])
 }

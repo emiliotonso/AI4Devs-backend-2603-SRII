@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { addCandidate, findCandidateById } from '../../application/services/candidateService';
+import { addCandidate, findCandidateById, updateCandidateStage } from '../../application/services/candidateService';
+import { NotFoundError, ValidationError, ForbiddenError } from '../../domain/models/errors';
 
 export const addCandidateController = async (req: Request, res: Response) => {
     try {
@@ -28,6 +29,50 @@ export const getCandidateById = async (req: Request, res: Response) => {
         res.json(candidate);
     } catch (error) {
         res.status(500).json({ error: 'Internal Server Error' });
+    }
+};
+
+export const updateStageController = async (
+    req: Request,
+    res: Response
+): Promise<void> => {
+    const candidateId = parseInt(req.params.id);
+    if (isNaN(candidateId)) {
+        res.status(400).json({ error: 'Invalid candidate id' });
+        return;
+    }
+
+    const { applicationId, currentInterviewStep } = req.body;
+
+    if (
+        applicationId === undefined ||
+        currentInterviewStep === undefined ||
+        isNaN(Number(applicationId)) ||
+        isNaN(Number(currentInterviewStep))
+    ) {
+        res
+            .status(400)
+            .json({ error: 'applicationId and currentInterviewStep are required and must be numeric' });
+        return;
+    }
+
+    try {
+        const result = await updateCandidateStage({
+            candidateId,
+            applicationId: Number(applicationId),
+            currentInterviewStep: Number(currentInterviewStep),
+        });
+        res.status(200).json(result);
+    } catch (error) {
+        if (error instanceof NotFoundError) {
+            res.status(404).json({ error: error.message });
+        } else if (error instanceof ForbiddenError) {
+            res.status(400).json({ error: error.message });
+        } else if (error instanceof ValidationError) {
+            res.status(422).json({ error: error.message });
+        } else {
+            res.status(500).json({ error: 'Internal Server Error' });
+        }
     }
 };
 
